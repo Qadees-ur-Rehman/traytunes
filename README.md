@@ -113,7 +113,7 @@ TrayTunes runs the **real youtube.com** inside a WebKit view (the same engine as
 
 ## Performance
 
-Measured on a 2019-era Intel MacBook (macOS 15). The figures cover the app plus all its WebKit helper processes, with music playing in the background (window hidden, panel closed):
+Measured on an Intel Mac (macOS 15). The figures cover the app plus all its WebKit helper processes, with music playing in the background (window hidden, panel closed):
 
 | | CPU (of one core) | Memory |
 |---|---|---|
