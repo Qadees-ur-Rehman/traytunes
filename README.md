@@ -9,10 +9,7 @@ Written in Swift with AppKit, SwiftUI and WebKit. It is not Electron, so it uses
   <em>The tray icon animates while music plays, and long titles scroll.</em>
 </p>
 
-<p align="center">
-  <img src="docs/panel.png" alt="TrayTunes control panel" width="360"><br>
-  <em>Click the icon to open the control panel.</em>
-</p>
+
 
 ---
 
