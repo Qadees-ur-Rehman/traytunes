@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var statusItem: NSStatusItem!
     private var icon: StatusIcon!
     private var nowPlaying: NowPlaying!
+    private var sleepGuard: SleepGuard!
     private let player = Player()
     private let popover = NSPopover()
 
@@ -37,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         popover.contentViewController = NSHostingController(rootView: PopoverView(player: player))
 
         nowPlaying = NowPlaying(player: player)
+        sleepGuard = SleepGuard(player: player)
         player.onPlayingChanged = { [weak self] playing in
             self?.icon.setPlaying(playing)
             self?.nowPlaying.update(force: true)

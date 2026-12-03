@@ -30,6 +30,7 @@ Written in Swift with AppKit, SwiftUI and WebKit. It is not Electron, so it uses
 | 🛡️ **Ad blocking** | Blocks ad servers, strips ads from the player, hides ad tiles, and auto-skips anything that slips through (can be turned off). |
 | 🔔 **Song-change notifications** | A small banner when the track changes (can be turned off). |
 | 🌙 **Sleep timer** | Pause after 15 / 30 / 45 / 60 / 90 minutes. |
+| 😴 **Lets your Mac sleep** | Pauses when you have been idle as long as your Mac's sleep setting, so the laptop can still sleep. |
 | 🚀 **Start at login** | One checkbox. |
 | 💾 **Remembers where you were** | Reopens your last YouTube page on launch, paused until you press play. |
 | 👤 **Your account** | Sign in once to get your playlists, likes and recommendations. |
@@ -124,7 +125,7 @@ How it stays light:
 - **Low video quality while hidden.** When the YouTube window is closed, the video stream drops to the lowest quality (audio quality is unchanged), which saves CPU, GPU, battery and data. Opening the window switches back to automatic quality.
 - **No UI work while the panel is closed.** Playback state is polled once a second, and the SwiftUI panel only re-renders while it's open.
 - **Lightweight icon animation.** About 7 fps, and only while music plays. The menu bar title is redrawn only when it changes.
-- **Doesn't keep your Mac awake.** Your Mac can still sleep and the screen can still turn off normally.
+- **Lets your Mac sleep.** While music plays, WebKit asks macOS not to idle-sleep (as Safari and Spotify do). With **"Let Mac sleep when idle"** on (the default), TrayTunes pauses the music once you have been away as long as your Battery/Energy sleep setting, so the Mac sleeps on its normal schedule. Closing the lid or choosing Apple menu → Sleep always works.
 
 ---
 

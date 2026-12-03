@@ -6,6 +6,7 @@ struct PopoverView: View {
     @AppStorage("showTitle") private var showTitle = true
     @AppStorage("notifyOnChange") private var notifyOnChange = true
     @AppStorage("blockAds") private var blockAds = true
+    @AppStorage("allowSleep") private var allowSleep = true
     @State private var input = ""
     @State private var scrubbing = false
     @State private var scrubValue = 0.0
@@ -40,6 +41,8 @@ struct PopoverView: View {
                     .onChange(of: blockAds) { on in player.setAdBlock(on) }
                 Toggle("Show song title in menu bar", isOn: $showTitle)
                 Toggle("Notify when the song changes", isOn: $notifyOnChange)
+                Toggle("Let Mac sleep when idle (pauses music)", isOn: $allowSleep)
+                    .help("When you've been away as long as your Battery/Energy sleep setting, music pauses so the Mac can sleep.")
                 Toggle("Start at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { on in
                         try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
