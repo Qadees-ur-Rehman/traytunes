@@ -14,7 +14,7 @@ enum TubeBarMain {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private var icon: StatusIcon!
     private var nowPlaying: NowPlaying!
@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         popover.behavior = .transient
+        popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: PopoverView(player: player))
 
         nowPlaying = NowPlaying(player: player)
@@ -66,6 +67,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         }
     }
+
+    func popoverWillShow(_ notification: Notification) { player.uiVisible = true }
+    func popoverDidClose(_ notification: Notification) { player.uiVisible = false }
 
     private func notifyTrack(title: String, artist: String) {
         let enabled = UserDefaults.standard.object(forKey: "notifyOnChange") as? Bool ?? true

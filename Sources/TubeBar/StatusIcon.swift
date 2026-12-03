@@ -32,7 +32,7 @@ final class StatusIcon {
         timer?.invalidate()
         timer = nil
         if p {
-            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }
         } else {
@@ -48,14 +48,14 @@ final class StatusIcon {
     }
 
     private func tick() {
-        phase += 0.1
+        phase += 0.15
         ticks += 1
         let levels = (0..<4).map { i -> CGFloat in
             let wave = abs(sin(phase * Self.speeds[i] + Double(i) * 1.3))
             return CGFloat(0.2 + 0.8 * wave * Double.random(in: 0.75...1))
         }
         draw(levels)
-        if ticks % 3 == 0 {
+        if ticks % 2 == 0 {
             marquee += 1
             refreshTitle()
         }
@@ -80,12 +80,17 @@ final class StatusIcon {
 
     private func refreshTitle() {
         guard let b = item.button else { return }
+        let text = titleText()
+        if b.title != text { b.title = text } // avoid needless menu bar relayouts
+    }
+
+    private func titleText() -> String {
         let show = UserDefaults.standard.object(forKey: "showTitle") as? Bool ?? true
-        guard show, !fullTitle.isEmpty else { b.title = ""; return }
-        if fullTitle.count <= maxChars { b.title = " " + fullTitle; return }
-        if !playing { b.title = " " + fullTitle.prefix(maxChars - 1) + "…"; return }
+        guard show, !fullTitle.isEmpty else { return "" }
+        if fullTitle.count <= maxChars { return " " + fullTitle }
+        if !playing { return " " + fullTitle.prefix(maxChars - 1) + "…" }
         let loop = Array(fullTitle + "   •   ")
         let start = marquee % loop.count
-        b.title = " " + String((0..<maxChars).map { loop[(start + $0) % loop.count] })
+        return " " + String((0..<maxChars).map { loop[(start + $0) % loop.count] })
     }
 }

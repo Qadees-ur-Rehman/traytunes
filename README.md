@@ -111,6 +111,23 @@ TrayTunes runs the **real youtube.com** inside a WebKit view (the same engine as
 
 ---
 
+## Performance
+
+Measured on a 2019-era Intel MacBook (macOS 15). The figures cover the app plus all its WebKit helper processes, with music playing in the background (window hidden, panel closed):
+
+| | CPU (of one core) | Memory |
+|---|---|---|
+| Playing | ~12% | ~450 MB |
+| Paused | ~5–7% | ~370 MB |
+
+How it stays light:
+- **Low video quality while hidden.** When the YouTube window is closed, the video stream drops to the lowest quality (audio quality is unchanged), which saves CPU, GPU, battery and data. Opening the window switches back to automatic quality.
+- **No UI work while the panel is closed.** Playback state is polled once a second, and the SwiftUI panel only re-renders while it's open.
+- **Lightweight icon animation.** About 7 fps, and only while music plays. The menu bar title is redrawn only when it changes.
+- **Doesn't keep your Mac awake.** Your Mac can still sleep and the screen can still turn off normally.
+
+---
+
 ## Troubleshooting
 
 - **Blank white window after signing in.** Click 🏠. Google's optional post-login screens are skipped automatically, but this gets you unstuck if a new one appears.

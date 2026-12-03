@@ -3,7 +3,7 @@ import WebKit
 
 /// Hosts the real YouTube / YouTube Music site in a WKWebView and drives it with JavaScript.
 @MainActor
-final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     @Published private(set) var title = "Nothing playing"
     @Published private(set) var artist = ""
     @Published private(set) var artworkURL: URL?
@@ -13,6 +13,14 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
     @Published private(set) var duration: Double = 0
     @Published private(set) var volume: Double = 1
     @Published private(set) var sleepEnd: Date?
+
+    /// Live playback time (not @Published, so it doesn't redraw SwiftUI twice a second).
+    private(set) var currentTime: Double = 0
+    /// True while the control panel is open; only then do we publish fast-changing values.
+    var uiVisible = false {
+        didSet { if uiVisible { position = currentTime } }
+    }
+    private var pollCount = 0
 
     var onPlayingChanged: ((Bool) -> Void)?
     var onTrackChanged: ((String, String) -> Void)?
@@ -55,7 +63,14 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
         window.setFrameAutosaveName("TubeBarBrowser")
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        window.delegate = self
     }
+
+    // Nobody sees the video while the window is hidden, so stream the lowest video quality
+    // (audio quality is unaffected) — saves CPU/GPU, battery and bandwidth.
+    func windowWillClose(_ notification: Notification) { js("__tb.setLowQuality(true)") }
+    func windowDidMiniaturize(_ notification: Notification) { js("__tb.setLowQuality(true)") }
+    func windowDidDeminiaturize(_ notification: Notification) { js("__tb.setLowQuality(false)") }
 
     func start() {
         Task {
@@ -101,7 +116,7 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
     func pause() { userActed(); js("__tb.pause()"); setPlaying(false) }
     func next() { userActed(); js("__tb.next()") }
     func previous() { userActed(); js("__tb.prev()") }
-    func seek(to t: Double) { position = t; js("__tb.seek(\(t))") }
+    func seek(to t: Double) { position = t; currentTime = t; js("__tb.seek(\(t))") }
     func setVolume(_ v: Double) { volume = v; js("__tb.volume(\(v))") }
 
     func setSleepTimer(minutes: Int?) {
@@ -112,6 +127,7 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
         userActed()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        js("__tb.setLowQuality(false)")
     }
 
     /// Accepts a YouTube / YT Music link, or plain text which becomes a YouTube search.
@@ -145,6 +161,9 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
     // MARK: - Polling page state
 
     private func poll() {
+        pollCount += 1
+        // Panel closed: once a second is plenty. Panel open: twice a second for a smooth seek bar.
+        guard uiVisible || pollCount % 2 == 0 else { return }
         webView.evaluateJavaScript("window.__tb ? window.__tb.state() : null") { [weak self] result, _ in
             MainActor.assumeIsolated {
                 guard let self, let d = result as? [String: Any] else { return }
@@ -175,9 +194,13 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
         if media != hasMedia { hasMedia = media }
         setPlaying(playing)
 
-        position = d["time"] as? Double ?? 0
-        duration = d["dur"] as? Double ?? 0
-        volume = d["vol"] as? Double ?? volume
+        // Only assign @Published values when they change — every assignment redraws the UI.
+        currentTime = d["time"] as? Double ?? 0
+        if uiVisible { position = currentTime }
+        let dur = d["dur"] as? Double ?? 0
+        if dur != duration { duration = dur }
+        let vol = d["vol"] as? Double ?? volume
+        if abs(vol - volume) > 0.005 { volume = vol }
 
         let t = (d["title"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         let a = d["artist"] as? String ?? ""
@@ -200,7 +223,9 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
         guard p != isPlaying else { return }
         isPlaying = p
         if p {
-            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Playing music")
+            // Keep App Nap away while playing, but still let the Mac go to sleep.
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "Playing music")
         } else if let a = activity {
             ProcessInfo.processInfo.endActivity(a)
             activity = nil
@@ -257,6 +282,17 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
       const ytPlayer = () => document.getElementById('movie_player');
       const click = (sels) => { for (const s of sels) { const b = q(s); if (b) { b.click(); return true; } } return false; };
       window.__tb = {
+        lowQ: true, // the window starts hidden
+        setLowQuality(on) { this.lowQ = on; this.applyQuality(true); },
+        applyQuality(force) {
+          const p = ytPlayer();
+          if (!p || !p.setPlaybackQualityRange || !p.getPlaybackQuality) return;
+          if (this.lowQ) {
+            if (force || p.getPlaybackQuality() !== 'tiny') p.setPlaybackQualityRange('tiny', 'tiny');
+          } else if (force) {
+            p.setPlaybackQualityRange('tiny', 'highres'); // back to automatic
+          }
+        },
         play()  { const v = video(); if (v) v.play(); },
         pause() { const v = video(); if (v) v.pause(); },
         next() {
@@ -279,6 +315,7 @@ final class Player: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelega
           else { const v = video(); if (v) v.volume = x; }
         },
         state() {
+          try { this.applyQuality(false); } catch (e) {} // each new video resets quality
           const v = video();
           const m = navigator.mediaSession && navigator.mediaSession.metadata;
           let art = '';
